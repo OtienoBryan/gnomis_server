@@ -234,6 +234,60 @@ const pettyCashController = {
       conn.release();
     }
   },
+
+  // Deduct from a rep's petty cash balance: a debit ledger entry, balance goes down
+  deduct: async (req, res) => {
+    const { sales_rep_id, amount, deduction_date, reference } = req.body || {};
+    const value = Number(amount);
+
+    if (!sales_rep_id) return res.status(400).json({ success: false, error: 'Sales rep is required' });
+    if (!Number.isFinite(value) || value <= 0) {
+      return res.status(400).json({ success: false, error: 'Amount must be greater than zero' });
+    }
+    if (!deduction_date || Number.isNaN(Date.parse(deduction_date))) {
+      return res.status(400).json({ success: false, error: 'A valid date is required' });
+    }
+    if (!reference || !String(reference).trim()) {
+      return res.status(400).json({ success: false, error: 'Reference is required' });
+    }
+
+    const conn = await db.getConnection();
+    try {
+      await ensureSchema(conn);
+      await conn.beginTransaction();
+
+      const [reps] = await conn.query('SELECT id, name, balance FROM SalesRep WHERE id = ? FOR UPDATE', [sales_rep_id]);
+      if (reps.length === 0) {
+        await conn.rollback();
+        return res.status(404).json({ success: false, error: 'Sales rep not found' });
+      }
+      const newBalance = Math.round((Number(reps[0].balance || 0) - value) * 100) / 100;
+      const userId = req.user?.id || null;
+      const userName = req.user?.name || null;
+      const ref = String(reference).trim();
+
+      await conn.query(
+        `INSERT INTO sales_rep_ledger
+           (sales_rep_id, date, description, reference_type, reference_id, payment_method, reference, debit, credit, running_balance, created_by, created_by_name)
+         VALUES (?, ?, ?, 'petty_cash_deduction', 0, NULL, ?, ?, 0, ?, ?, ?)`,
+        [sales_rep_id, deduction_date, `Petty cash deduction (${ref})`, ref, value, newBalance, userId, userName]
+      );
+      await conn.query('UPDATE SalesRep SET balance = ? WHERE id = ?', [newBalance, sales_rep_id]);
+
+      await conn.commit();
+      res.status(201).json({
+        success: true,
+        message: 'Deduction recorded successfully',
+        data: { sales_rep_id: Number(sales_rep_id), amount: value, balance: newBalance },
+      });
+    } catch (error) {
+      await conn.rollback();
+      console.error('Error deducting petty cash:', error);
+      res.status(500).json({ success: false, error: 'Failed to record deduction' });
+    } finally {
+      conn.release();
+    }
+  },
 };
 
 module.exports = pettyCashController;

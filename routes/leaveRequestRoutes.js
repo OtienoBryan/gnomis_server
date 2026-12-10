@@ -15,6 +15,9 @@ router.get('/employee-leaves', leaveRequestController.getEmployeeLeaves);
 // GET /api/leave-requests/report
 router.get('/report', leaveRequestController.getLeaveReport);
 
+// GET /api/leave-requests/balances?year=
+router.get('/balances', leaveRequestController.getLeaveBalances);
+
 // GET /api/leave-requests/maternal-leave-report
 router.get('/maternal-leave-report', leaveRequestController.getMaternalLeaveReport);
 

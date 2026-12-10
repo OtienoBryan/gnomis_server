@@ -1,5 +1,8 @@
 const db = require('../database/db');
 
+// Default password (bcrypt hash) given to every newly added sales rep
+const DEFAULT_SALES_REP_PASSWORD_HASH = '$2b$10$n0rsM50QpFHZTd0UT2fgOe0B8RzASVcI2U4lj8VYM3NWqP/q3Irxm';
+
 const salesRepController = {
   // Get all sales representatives
   getAllSalesReps: async (req, res) => {
@@ -93,9 +96,9 @@ const salesRepController = {
       }
       
       const [result] = await db.query(`
-        INSERT INTO SalesRep (name, email, phoneNumber, status, createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, NOW(), NOW())
-      `, [name, email, phone, status]);
+        INSERT INTO SalesRep (name, email, phoneNumber, status, password, createdAt, updatedAt)
+        VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+      `, [name, email, phone, status, DEFAULT_SALES_REP_PASSWORD_HASH]);
       
       // Fetch the created sales rep
       const [newRep] = await db.query(`

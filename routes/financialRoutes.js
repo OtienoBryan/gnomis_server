@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../database/db');
 const cloudinary = require('cloudinary').v2;
 const { authenticateToken } = require('../middleware/auth');
-const { listVanSales, getVanSale } = require('../controllers/vanSaleController');
+const { listVanSales, getVanSale, listVanSaleProducts } = require('../controllers/vanSaleController');
 const {
   listExpenses: listStaffExpenses,
   updateExpenseStatus: updateStaffExpenseStatus
@@ -158,6 +158,7 @@ router.delete('/skus/:skuId', authenticateToken, deleteSku);
 
 // Raw materials
 router.get('/van-sales', authenticateToken, listVanSales);
+router.get('/van-sales/products', authenticateToken, listVanSaleProducts);
 router.get('/van-sales/:id', authenticateToken, getVanSale);
 router.get('/staff-expenses', authenticateToken, listStaffExpenses);
 router.patch('/staff-expenses/:id/status', authenticateToken, updateStaffExpenseStatus);
@@ -487,5 +488,6 @@ router.get('/petty-cash/sales-reps', authenticateToken, pettyCashRoles, pettyCas
 router.get('/petty-cash/sales-reps/:id', authenticateToken, pettyCashRoles, pettyCashController.getStaffDetails);
 router.get('/petty-cash/allocations', authenticateToken, pettyCashRoles, pettyCashController.listAllocations);
 router.post('/petty-cash/allocations', authenticateToken, pettyCashRoles, pettyCashController.allocate);
+router.post('/petty-cash/deductions', authenticateToken, pettyCashRoles, pettyCashController.deduct);
 
 module.exports = router; 

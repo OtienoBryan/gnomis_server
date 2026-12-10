@@ -56,6 +56,65 @@ const leaveRequestController = {
     }
   },
 
+  // Leave balances for every active employee across all active leave types, for a given year
+  // GET /api/leave-requests/balances?year=2026
+  getLeaveBalances: async (req, res) => {
+    try {
+      const year = parseInt(req.query.year, 10) || new Date().getFullYear();
+      const yearStart = `${year}-01-01`;
+      const yearEnd = `${year}-12-31`;
+
+      const [staff] = await db.query(
+        `SELECT id, name, department, empl_no FROM staff WHERE is_active = TRUE ORDER BY name`
+      );
+      const [types] = await db.query(
+        `SELECT id, name, default_days FROM leave_types WHERE is_active = 1 ORDER BY id`
+      );
+      const [leaves] = await db.query(
+        `SELECT employee_id, leave_type_id, start_date, end_date, is_half_day
+         FROM leave_requests
+         WHERE (status = 'approved' OR status = '1')
+           AND start_date >= ? AND start_date <= ?`,
+        [yearStart, yearEnd]
+      );
+
+      const daysOf = l => {
+        if (l.is_half_day) return 0.5;
+        const diff = Math.abs(new Date(l.end_date).getTime() - new Date(l.start_date).getTime());
+        return Math.ceil(diff / 86400000) + 1;
+      };
+      // taken[employeeId][typeId] = days
+      const taken = new Map();
+      leaves.forEach(l => {
+        const byType = taken.get(l.employee_id) || new Map();
+        byType.set(l.leave_type_id, (byType.get(l.leave_type_id) || 0) + daysOf(l));
+        taken.set(l.employee_id, byType);
+      });
+      const round = n => Math.round(n * 10) / 10;
+
+      const data = staff.map(e => ({
+        id: e.id,
+        name: e.name,
+        employeeNumber: e.empl_no || '-',
+        department: e.department || '-',
+        balances: types.map(t => {
+          const used = taken.get(e.id)?.get(t.id) || 0;
+          return {
+            leave_type_id: t.id,
+            entitlement: Number(t.default_days) || 0,
+            taken: round(used),
+            balance: round((Number(t.default_days) || 0) - used),
+          };
+        }),
+      }));
+
+      res.json({ year, leave_types: types.map(t => ({ id: t.id, name: t.name, default_days: Number(t.default_days) || 0 })), employees: data });
+    } catch (error) {
+      console.error('Error fetching leave balances:', error);
+      res.status(500).json({ message: 'Failed to fetch leave balances', error: error.message });
+    }
+  },
+
   // Get leave report for all staff (annual leave balance)
   getLeaveReport: async (req, res) => {
     try {

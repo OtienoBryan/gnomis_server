@@ -1,5 +1,19 @@
 const db = require('../database/db');
 
+// Adds attendance.shift (1 = Morning, 2 = Night) the first time it is needed
+let shiftColumnReady = false;
+const ensureShiftColumn = async () => {
+  if (shiftColumnReady) return;
+  const [cols] = await db.query(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'attendance' AND COLUMN_NAME = 'shift'`
+  );
+  if (cols.length === 0) {
+    await db.query('ALTER TABLE attendance ADD COLUMN shift TINYINT NULL');
+  }
+  shiftColumnReady = true;
+};
+
 const attendanceController = {
   // Get all attendance records for today
   getTodayAttendance: async (req, res) => {
@@ -143,6 +157,12 @@ const attendanceController = {
   createAttendance: async (req, res) => {
     try {
       const { staff_id, date, checkin_time, checkout_time } = req.body;
+      // Shift is only used for production staff: 1 = Morning, 2 = Night
+      const shift = req.body.shift === undefined || req.body.shift === null || req.body.shift === '' ? null : Number(req.body.shift);
+      if (shift !== null && ![1, 2].includes(shift)) {
+        return res.status(400).json({ message: 'Shift must be 1 (Morning) or 2 (Night)' });
+      }
+      await ensureShiftColumn();
 
       // Validate required fields
       if (!staff_id || !date) {
@@ -157,8 +177,8 @@ const attendanceController = {
 
       // Create the record
       const [result] = await db.query(
-        'INSERT INTO attendance (staff_id, date, checkin_time, checkout_time, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        [staff_id, date, checkin_time || null, checkout_time || null, new Date(), new Date()]
+        'INSERT INTO attendance (staff_id, date, checkin_time, checkout_time, shift, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [staff_id, date, checkin_time || null, checkout_time || null, shift, new Date(), new Date()]
       );
 
       // Return created record with staff information
