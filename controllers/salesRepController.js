@@ -35,7 +35,7 @@ const salesRepController = {
       const whereClause = where.length > 0 ? 'WHERE ' + where.join(' AND ') : '';
       
       const [reps] = await db.query(`
-        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, 
+        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, s.role,
                r.name as route_name, s.createdAt as created_at, s.updatedAt as updated_at
         FROM SalesRep s
         LEFT JOIN routes r ON s.route_id_update = r.id
@@ -56,13 +56,13 @@ const salesRepController = {
       const { id } = req.params;
       
       const [reps] = await db.query(`
-        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, 
+        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, s.role,
                r.name as route_name, s.createdAt as created_at, s.updatedAt as updated_at
         FROM SalesRep s
         LEFT JOIN routes r ON s.route_id_update = r.id
         WHERE s.id = ?
       `, [id]);
-      
+
       if (reps.length === 0) {
         return res.status(404).json({ success: false, message: 'Sales representative not found' });
       }
@@ -102,7 +102,7 @@ const salesRepController = {
       
       // Fetch the created sales rep
       const [newRep] = await db.query(`
-        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, 
+        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, s.role,
                r.name as route_name, s.createdAt as created_at, s.updatedAt as updated_at
         FROM SalesRep s
         LEFT JOIN routes r ON s.route_id_update = r.id
@@ -149,7 +149,7 @@ const salesRepController = {
       
       // Fetch the updated sales rep
       const [updatedRep] = await db.query(`
-        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, 
+        SELECT s.id, s.name, s.email, s.phoneNumber as phone, s.status, s.route_id_update, s.role,
                r.name as route_name, s.createdAt as created_at, s.updatedAt as updated_at
         FROM SalesRep s
         LEFT JOIN routes r ON s.route_id_update = r.id
